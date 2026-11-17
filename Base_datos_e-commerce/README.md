@@ -183,36 +183,69 @@ A continuación, se demuestra el proceso de normalización aplicado al esquema r
 
 ### 2. Diccionario de Datos Técnico
 
-| Tabla | Columna / Campo | Tipo de Dato Lógico | Restricción (Nulidad / Claves) | Descripción | 
+| Tabla | Columna / Campo | Tipo de Dato Físico (PostgreSQL) | Restricción (Nulidad / Claves) | Descripción | 
 | ----- | ----- | ----- | ----- | ----- | 
-| **paginas_web** | `id_pagina` | INT / SERIAL | PK, NOT NULL | Identificador único de la plataforma de origen. | 
+| **paginas_web** | `id_pagina` | SERIAL | PK, NOT NULL | Identificador único de la plataforma de origen. | 
 |  | `marca` | VARCHAR(100) | NOT NULL | Marca comercial de la página web de compra. | 
 |  | `modelo` | VARCHAR(100) | NOT NULL | Modelo o variante de gestión en la web. | 
-|  | `rentabilidad_estimada` | FLOAT | NOT NULL | Porcentaje o valor de rentabilidad proyectada. | 
+|  | `rentabilidad_estimada` | NUMERIC(5,2) | NOT NULL | Porcentaje o valor de rentabilidad proyectada. | 
 |  | `confiabilidad` | FLOAT | NOT NULL | Índice de confiabilidad de la fuente. | 
-| **importadoras** | `id_importadora` | INT / SERIAL | PK, NOT NULL | Identificador de la importadora proveedora. | 
+| **importadoras** | `id_importadora` | SERIAL | PK, NOT NULL | Identificador de la importadora proveedora. | 
 |  | `nombre` | VARCHAR(100) | NOT NULL | Nombre comercial de la importadora. | 
 |  | `peso` / `unidad` / `espacio` | VARCHAR(100) | NULLABLE | Atributos específicos según la modalidad (Minorista/Mayorista). | 
 | **productos** | `id_producto` | VARCHAR(50) | PK, NOT NULL | Código o identificador único del artículo tecnológico. | 
 |  | `nombre` | VARCHAR(150) | NOT NULL | Nombre o modelo comercial del producto. | 
-|  | `precio` | FLOAT | NOT NULL | Precio unitario de venta. | 
+|  | `precio` | NUMERIC(10,2) | NOT NULL | Precio unitario de venta. | 
 |  | `caracteristicas` | TEXT | NULLABLE | Especificaciones técnicas del artículo. | 
-|  | `stock` | INT | NOT NULL | Cantidad disponible en inventario. | 
-|  | `id_importadora` | INT | FK, NOT NULL | Proveedor que suministra el producto. | 
-|  | `id_pagina` | INT | FK, NOT NULL | Página web donde se origina el producto. | 
+|  | `stock` | INTEGER | NOT NULL | Cantidad disponible en inventario. | 
+|  | `id_importadora` | INTEGER | FK, NOT NULL | Proveedor que suministra el producto. | 
+|  | `id_pagina` | INTEGER | FK, NOT NULL | Página web donde se origina el producto. | 
 | **clientes** | `ci` | VARCHAR(20) | PK, NOT NULL | Cédula de identidad o documento del cliente. | 
 |  | `telefono` | VARCHAR(20) | NOT NULL | Número de contacto telefónico. | 
 |  | `nombre_destinatario` | VARCHAR(150) | NOT NULL | Nombre de la persona que recibirá el pedido. | 
 | **agentes** | `ci` | VARCHAR(20) | PK, NOT NULL | Cédula de identidad del agente de entrega. | 
-|  | `numero` | INT | NOT NULL | Número identificador interno del agente. | 
+|  | `numero` | INTEGER | NOT NULL | Número identificador interno del agente. | 
 |  | `nombre` | VARCHAR(150) | NOT NULL | Nombre completo del agente. | 
 |  | `ciudad` | VARCHAR(100) | NOT NULL | Ciudad donde opera el agente. | 
 |  | `calle_barrio` | VARCHAR(150) | NOT NULL | Dirección física o zona de entrega. | 
-| **compras** | `id_compra` | INT / SERIAL | PK, NOT NULL | Identificador de la transacción de compra. | 
+| **compras** | `id_compra` | SERIAL | PK, NOT NULL | Identificador de la transacción de compra. | 
 |  | `id_producto` | VARCHAR(50) | FK, NOT NULL | Producto adquirido. | 
 |  | `ci_cliente` | VARCHAR(20) | FK, NOT NULL | Cliente que efectúa la compra. | 
-|  | `cantidad` | INT | NOT NULL | Cantidad de unidades compradas. | 
-| **envios** | `id_envio` | INT / SERIAL | PK, NOT NULL | Identificador del registro de envío. | 
+|  | `cantidad` | INTEGER | NOT NULL | Cantidad de unidades compradas. | 
+| **envios** | `id_envio` | SERIAL | PK, NOT NULL | Identificador del registro de envío. | 
 |  | `ci_cliente` | VARCHAR(20) | FK, NOT NULL | Cliente destinatario del envío. | 
 |  | `ci_agente` | VARCHAR(20) | FK, NOT NULL | Agente asignado para la entrega. | 
 |  | `codigo_seguimiento` | VARCHAR(100) | NOT NULL, UNIQUE | Código de rastreo del paquete. | 
+
+#### Criterios para la selección de tipos de datos
+
+1. **`NUMERIC(p,s)` para valores monetarios y porcentajes.** Los tipos de coma flotante (`FLOAT`) representan valores de forma aproximada y pueden introducir pequeñas diferencias de redondeo. Por ello, el precio se define como `NUMERIC(10,2)` y la rentabilidad estimada como `NUMERIC(5,2)`: ambos almacenan decimales exactos con dos posiciones decimales. Las operaciones que excedan esa escala todavía pueden requerir redondeo.
+2. **`SERIAL` para claves primarias numéricas autogeneradas.** En PostgreSQL, `SERIAL` configura una secuencia que genera automáticamente un valor al insertar una fila, evitando que la aplicación tenga que calcular el siguiente identificador. La generación es segura ante inserciones concurrentes; las secuencias pueden dejar saltos y no garantizan identificadores consecutivos.
+3. **`INTEGER` para números enteros.** Se utiliza para cantidades de inventario, unidades compradas y claves foráneas numéricas. `INT` es un alias de `INTEGER` en PostgreSQL; `INTEGER` es también el nombre definido por el estándar SQL para este tipo entero.
+4. **`VARCHAR(n)` para texto con límite conocido y `TEXT` para texto sin límite fijo.** Por ejemplo, se limita la cédula a 20 caracteres y el nombre a 150. En PostgreSQL, `VARCHAR(n)` hace cumplir el máximo indicado, mientras que `TEXT` permite almacenar descripciones de longitud variable sin un máximo declarado. `VARCHAR` y `TEXT` tienen un rendimiento y almacenamiento comparables; la elección responde al límite requerido, no a una optimización de espacio.
+
+## 🏗️ FASE 3: Implementación DDL (Creación del Esquema Físico)
+En esta fase, el diseño lógico se tradujo a scripts SQL ejecutables en PostgreSQL. Se aplicaron reglas estrictas de integridad y optimización para asegurar la robustez de la base de datos:
+- **Tipos de Datos Físicos:** Se optimizó el almacenamiento utilizando tipos específicos como `SERIAL` (para identificadores autoincrementales), `VARCHAR` (textos cortos), `TEXT` (textos largos), `NUMERIC` (valores monetarios) e `INTEGER` (cantidades numéricas).
+- **Restricciones de Integridad:** Se implementaron `PRIMARY KEY` para identificar registros, `NOT NULL` para evitar datos vacíos, `DEFAULT` para asignar valores iniciales automáticos y `CHECK` para aplicar lógicas de negocio (ej. evitar precios negativos o nulos).
+- **Integridad Referencial (Foreign Keys):** Se conectaron las tablas dependientes usando `FOREIGN KEY` con cláusulas de reacción como `ON UPDATE CASCADE` (para propagar cambios de ID) y `ON DELETE RESTRICT` (para proteger el historial de compras y envíos).
+- **Optimización con Índices:** Se aplicaron comandos `CREATE INDEX` en columnas clave para acelerar búsquedas frecuentes en el catálogo sin requerir lecturas completas de las tablas.
+
+## 📈 FASE 4: Poblamiento (DML), Consultas y Transacciones
+
+### 1. Poblamiento Sintético y Consultas Multitabla
+Se generó un dataset de 50 registros por tabla (utilizando generadores de datos) para someter el sistema a pruebas de estrés. Las consultas se diseñaron ocultando los identificadores técnicos para el cliente final mediante composiciones:
+
+- **`INNER JOIN`**: Para mostrar un catálogo limpio cruzando productos con sus respectivas importadoras y páginas de origen.
+- **`LEFT JOIN` / `RIGHT JOIN`**: Para auditar la actividad cruzada, como listar a todos los clientes (hayan comprado o no) o verificar agentes libres sin envíos asignados.
+- **`FULL OUTER JOIN`**: Para obtener el panorama absoluto del inventario contrastando los productos en stock frente a las compras realizadas.
+
+### 2. Consultas de Agregación y Agrupación
+Se diseñaron reportes estadísticos para el negocio:
+
+- Conteo (`COUNT`) y sumatorias (`SUM`) para totales de stock y clientes.
+- Uso de `GROUP BY` combinado con `AVG` para promedios (ej. precio por página web) o `SUM` para el volumen de ventas por categoría.
+- Filtros post-agrupación mediante `HAVING` para identificar "productos estrella" basándose en el volumen total vendido.
+
+### 3. Operaciones Transaccionales (ACID)
+Se implementaron bloques de seguridad usando `BEGIN TRANSACTION`, `COMMIT` y `ROLLBACK`. Esto permite ejecutar operaciones compuestas de forma segura.**Ejemplo de negocio:** Al registrar una nueva venta en la tabla `compras`, la transacción descuenta automáticamente la misma cantidad del inventario en la tabla `productos`. Si el motor detecta una inconsistencia (como intentar reducir el stock por debajo de cero), toda la operación se aborta mediante un *Rollback*, protegiendo la integridad de los datos.
