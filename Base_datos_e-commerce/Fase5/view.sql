@@ -70,7 +70,7 @@ BEGIN
 END;
 $$;
 
--- Procedimiento: Reasignar un Eviio a un Nuevo Agente
+-- Procedimiento: Reasignar Envío a un Nuevo Agente
 CREATE OR REPLACE PROCEDURE reasignar_envio(
     p_id_envio INT,
     p_nuevo_ci_agente VARCHAR
@@ -218,3 +218,27 @@ CALL cancelar_compra(15);
 -- 6. Verifica que el stock original haya regresado intacto a la tabla
 SELECT id_producto, stock FROM productos WHERE id_producto = 'PROD-001';
 
+-- 1. Ver si existe algún procedimiento parecido
+SELECT proname, pg_get_function_arguments(oid) 
+FROM pg_proc 
+WHERE proname LIKE '%envio%';
+
+-- 2. Ver los nombres exactos de las columnas de tu tabla envios
+SELECT column_name, data_type 
+FROM information_schema.columns 
+WHERE table_name = 'envios';
+
+CREATE OR REPLACE PROCEDURE asignar_envio(
+    p_ci_cliente VARCHAR,
+    p_ci_agente VARCHAR,
+    p_codigo_seguimiento VARCHAR
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    INSERT INTO envios (ci_cliente, ci_agente, codigo_seguimiento)
+    VALUES (p_ci_cliente, p_ci_agente, p_codigo_seguimiento);
+    
+    COMMIT;
+END;
+$$;

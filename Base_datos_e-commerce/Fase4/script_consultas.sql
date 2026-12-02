@@ -17,7 +17,7 @@ FROM importadoras
 WHERE tipo = 'Mayorista';
 
 
--- ORDER BY
+-- ORDER BY  
 
 -- Mostrar las páginas web ordenadas desde la más confiable hasta la menos confiable
 SELECT marca, modelo, confiabilidad
@@ -29,6 +29,13 @@ SELECT id_producto, nombre, precio
 FROM productos
 ORDER BY nombre ASC;
 
+-- Mostrar top 5 de productos mas vendidos (asumiendo que tenemos una tabla de ventas o compras)
+SELECT p.nombre, SUM(c.cantidad) AS total_vendido
+FROM compras c
+JOIN productos p ON c.id_producto = p.id_producto
+GROUP BY p.nombre
+ORDER BY total_vendido DESC
+LIMIT 5;
 
 -- LIMIT/OFFSET
 
@@ -54,6 +61,7 @@ LIMIT 5 OFFSET 10;
 -- Semana 4 Dia3
 
 -- INNER JOIN
+-- Mostrar todos los productos junto con la información de su importadora y la página web de origen
 SELECT 
     p.nombre AS producto,
     p.precio,
@@ -65,6 +73,7 @@ INNER JOIN importadoras i ON p.id_importadora = i.id_importadora
 INNER JOIN paginas_web pw ON p.id_pagina = pw.id_pagina;
 
 -- LEFT JOIN
+-- Mostrar todos los clientes y las compras que hayan realizado, incluso si no hay compras asociadas a un cliente
 SELECT 
     c.ci,
     c.nombre_destinatario,
@@ -75,6 +84,7 @@ FROM clientes c
 LEFT JOIN compras co ON c.ci = co.ci_cliente;
 
 -- RIGHT JOIN
+-- Mostrar todos los agentes y los envíos que hayan realizado, incluso si no hay envíos asociados a un agente
 SELECT 
     e.id_envio,
     e.codigo_seguimiento,
@@ -84,6 +94,7 @@ FROM envios e
 RIGHT JOIN agentes a ON e.ci_agente = a.ci;
 
 -- FULL OUTER JOIN
+-- Mostrar todos los productos y todas las compras, incluso si no hay coincidencias entre ellos
 SELECT 
     p.id_producto,
     p.nombre AS producto,
@@ -156,7 +167,7 @@ VALUES ('PROD-001', '12345678', 2);
 
 -- 2. Descontar el inventario
 UPDATE productos 
-SET stock = stock - 2 
+SET stock = stock - 2      
 WHERE id_producto = 'PROD-1';
 
 COMMIT;

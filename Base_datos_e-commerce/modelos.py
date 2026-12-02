@@ -1,64 +1,114 @@
 from db_connector import DatabaseConnector
 
+
 class Producto:
     @staticmethod
-    def crear(id_producto, nombre, precio, caracteristicas, stock, id_importadora, id_pagina):
+    def obtener_catalogo(busqueda=""):
+        """Obtiene el catálogo completo cruzando importadora y página de origen."""
         query = """
-            INSERT INTO productos (id_producto, nombre, precio, caracteristicas, stock, id_importadora, id_pagina) 
-            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            SELECT 
+                p.id_producto,
+                p.nombre,
+                p.precio,
+                p.stock,
+                COALESCE(p.caracteristicas, 'Sin especificaciones registradas.'),
+                i.nombre AS importadora,
+                pw.marca AS pagina_origen
+            FROM productos p
+            INNER JOIN importadoras i ON p.id_importadora = i.id_importadora
+            INNER JOIN paginas_web pw ON p.id_pagina = pw.id_pagina
+            WHERE (%s = '' OR LOWER(p.nombre) LIKE LOWER(%s) OR LOWER(p.id_producto) LIKE LOWER(%s))
+            ORDER BY p.nombre ASC;
         """
-        DatabaseConnector.execute_query(query, (id_producto, nombre, precio, caracteristicas, stock, id_importadora, id_pagina))
-
-    @staticmethod
-    def obtener_todos():
-        # Agregamos ORDER BY para que el producto no salte al final tras un UPDATE
-        query = "SELECT id_producto, nombre, precio, stock FROM productos ORDER BY id_producto ASC"
-        return DatabaseConnector.execute_query(query)
+        patron = f"%{busqueda}%"
+        return DatabaseConnector.execute_query(query, (busqueda, patron, patron)) or []
 
     @staticmethod
     def actualizar_precio(id_producto, nuevo_precio):
-        query = "UPDATE productos SET precio = %s WHERE id_producto = %s"
+        """Actualiza el precio y dispara automáticamente trigger_auditoria_precio."""
+        query = "UPDATE productos SET precio = %s WHERE id_producto = %s;"
         DatabaseConnector.execute_query(query, (nuevo_precio, id_producto))
-
-    @staticmethod
-    def eliminar(id_producto):
-        query = "DELETE FROM productos WHERE id_producto = %s"
-        DatabaseConnector.execute_query(query, (id_producto,))
 
 
 class Cliente:
     @staticmethod
-    def crear(ci, telefono, nombre_destinatario):
-        query = """
-            INSERT INTO clientes (ci, telefono, nombre_destinatario) 
-            VALUES (%s, %s, %s)
-        """
-        DatabaseConnector.execute_query(query, (ci, telefono, nombre_destinatario))
-
-    @staticmethod
     def buscar_por_ci(ci):
-        query = "SELECT * FROM clientes WHERE ci = %s"
-        return DatabaseConnector.execute_query(query, (ci,))
+        query = "SELECT ci, nombre_destinatario, telefono FROM clientes WHERE ci = %s;"
+        res = DatabaseConnector.execute_query(query, (ci,))
+        return res[0] if res else None
 
     @staticmethod
-    def actualizar_telefono(ci, nuevo_telefono):
-        query = "UPDATE clientes SET telefono = %s WHERE ci = %s"
-        DatabaseConnector.execute_query(query, (nuevo_telefono, ci))
+    def registrar(ci, nombre_destinatario, telefono):
+        query = """
+            INSERT INTO clientes (ci, nombre_destinatario, telefono)
+            VALUES (%s, %s, %s);
+        """
+        DatabaseConnector.execute_query(query, (ci, nombre_destinatario, telefono))
 
 
 class Compra:
     @staticmethod
     def registrar(id_producto, ci_cliente, cantidad):
-        # Utiliza el procedimiento almacenado que creamos en la Fase 5 para garantizar la transacción
-        query = "CALL registrar_compra(%s, %s, %s)"
+        """Llama al procedimiento almacenado registrar_compra (activa trigger_validar_compra)."""
+        query = "CALL registrar_compra(%s, %s, %s);"
         DatabaseConnector.execute_query(query, (id_producto, ci_cliente, cantidad))
 
     @staticmethod
     def historial_por_cliente(ci_cliente):
         query = """
-            SELECT c.id_compra, p.nombre, c.cantidad 
+            SELECT c.id_compra, p.nombre, c.cantidad, p.precio, (c.cantidad * p.precio) AS total
             FROM compras c
-            JOIN productos p ON c.id_producto = p.id_producto
+            INNER JOIN productos p ON c.id_producto = p.id_producto
             WHERE c.ci_cliente = %s
+            ORDER BY c.id_compra DESC;
         """
-        return DatabaseConnector.execute_query(query, (ci_cliente,))
+        return DatabaseConnector.execute_query(query, (ci_cliente,)) or []
+
+
+class Envio:
+    @staticmethod
+    def asignar(ci_cliente, ci_agente, codigo_seguimiento):
+        """Llama al procedimiento almacenado asignar_envio."""
+        query = "CALL asignar_envio(%s, %s, %s);"
+        DatabaseConnector.execute_query(query, (ci_cliente, ci_agente, codigo_seguimiento))
+
+    @staticmethod
+    def obtener_por_cliente(ci_cliente):
+        query = """
+            SELECT e.id_envio, e.codigo_seguimiento, a.nombre AS agente, a.ciudad
+            FROM envios e
+            INNER JOIN agentes a ON e.ci_agente = a.ci
+            WHERE e.ci_cliente = %s
+            ORDER BY e.id_envio DESC;
+        """
+        return DatabaseConnector.execute_query(query, (ci_cliente,)) or []
+
+    @staticmethod
+    def listar_agentes():
+        query = "SELECT ci, nombre, ciudad FROM agentes ORDER BY nombre ASC;"
+        return DatabaseConnector.execute_query(query) or []
+
+
+class Reporte:
+    @staticmethod
+    def productos_mas_vendidos():
+        query = """
+            SELECT p.nombre, SUM(c.cantidad) AS unidades_vendidas, SUM(c.cantidad * p.precio) AS ingresos
+            FROM compras c
+            INNER JOIN productos p ON c.id_producto = p.id_producto
+            GROUP BY p.nombre
+            ORDER BY unidades_vendidas DESC
+            LIMIT 15;
+        """
+        return DatabaseConnector.execute_query(query) or []
+
+    @staticmethod
+    def auditoria_precios():
+        query = """
+            SELECT id_auditoria, id_producto, precio_anterior, precio_nuevo, usuario_db,
+                   TO_CHAR(fecha_modificacion, 'YYYY-MM-DD HH24:MI')
+            FROM auditoria_precios
+            ORDER BY id_auditoria DESC
+            LIMIT 20;
+        """
+        return DatabaseConnector.execute_query(query) or []

@@ -16,7 +16,7 @@ class DatabaseConnector:
                     host="localhost",
                     port="5432",
                     user="postgres",
-                    password="1123456789", # Reemplaza con tu contraseña maestra de PostgreSQL
+                    password="1123456789", 
                     database="ecommerce_bd"
                 )
                 print("Pool de conexiones PostgreSQL inicializado exitosamente.")
