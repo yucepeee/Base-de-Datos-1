@@ -1,0 +1,4 @@
+psycopg2-binary>=2.9
+python-dotenv>=1.0
+Werkzeug>=3.0
+flet[web]>=1.0

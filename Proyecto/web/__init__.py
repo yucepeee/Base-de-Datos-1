@@ -1,0 +1,1 @@
+"""Interfaz web de la tienda construida con Flet."""
